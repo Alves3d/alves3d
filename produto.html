@@ -134,6 +134,15 @@ button{cursor:pointer}
 #varLbl.need{color:#ef4444;animation:shake .45s}
 #varLbl.need b{color:#ef4444}
 @keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
+.cores{display:flex;flex-wrap:wrap;gap:10px}
+.cor{position:relative;width:44px;height:44px;border-radius:50%;border:2px solid var(--surface);background:var(--c);box-shadow:0 0 0 1px var(--border2);padding:0;cursor:pointer;transition:transform .2s var(--ease),box-shadow .2s}
+.cor:hover{transform:scale(1.08)}
+.cor[aria-pressed="true"]{box-shadow:0 0 0 2px var(--accent);transform:scale(1.06)}
+.cor[aria-pressed="true"]::after{content:'';position:absolute;inset:0;margin:auto;width:12px;height:7px;border:solid var(--ck,#fff);border-width:0 0 2.5px 2.5px;transform:translateY(-2px) rotate(-45deg)}
+.cor-ajuda{height:44px;padding:0 16px;border-radius:100px;border:1px dashed var(--border2);background:var(--surface);font-size:13px;font-weight:500;color:var(--text2);cursor:pointer}
+.cor-ajuda[aria-pressed="true"]{border-style:solid;border-color:var(--accent);color:var(--text);box-shadow:0 0 0 1px var(--accent)}
+#corLbl.need{color:#ef4444;animation:shake .45s}
+#corLbl.need b{color:#ef4444}
 .var-desc{font-size:14px;color:var(--text2);margin-top:10px;white-space:pre-line}
 .inp{width:100%;height:48px;border-radius:14px;border:1px solid var(--border2);background:var(--surface);padding:0 16px;outline:none;transition:border-color .2s}
 .inp:focus{border-color:var(--accent)}
@@ -361,7 +370,8 @@ try {
 } catch(e){}
 
 let P = null;                 // produto atual
-const st = { v: -1, qtd: 1, pers: '' };   // v = -1: nenhuma opção escolhida ainda
+const st = { v: -1, qtd: 1, pers: '', cor: null };   // v = -1: nenhuma opção escolhida ainda · cor: {nome, hex}
+let CORES = [];        // cores disponíveis para o material da peça (cadastradas no admin)
 let imgs = [];
 
 /* O build (npm run build) gera uma página pronta por peça, com os dados em #dados.
@@ -371,7 +381,7 @@ let pronto = null;
 try { pronto = JSON.parse($('#dados').textContent); } catch(e) {}
 if (pronto && !pronto.produto) pronto = null;
 
-const CAMPOS = ['codigo', 'nome', 'categoria', 'preco', 'descricao', 'material', 'tamanho', 'tags', 'imagens', 'tem_variacoes', 'variacoes'];
+const CAMPOS = ['codigo', 'nome', 'categoria', 'preco', 'descricao', 'material', 'tamanho', 'tags', 'imagens', 'tem_variacoes', 'variacoes', 'cor_escolha'];
 const resumo = p => JSON.stringify(CAMPOS.map(k => p[k] ?? null));
 const urlAtual = () => SITE + Loja.urlProduto(P);
 
@@ -386,7 +396,7 @@ async function load() {
     try {
       const rows = await api(`select=*&publicado=eq.true&codigo=eq.${encodeURIComponent(P.codigo)}&limit=1`);
       if (!rows.length) { $('#related').hidden = true; $('#buybar').classList.remove('show'); return notFound(); }
-      const mexeu = st.v !== -1 || st.qtd !== 1 || st.pers;
+      const mexeu = st.v !== -1 || st.qtd !== 1 || st.pers || st.cor;
       if (resumo(rows[0]) !== resumo(P) && !mexeu) { P = rows[0]; render(); }
     } catch (e) {}
     return;
@@ -472,7 +482,54 @@ function ligar() {
   if (eta) { eta.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>' + Loja.prazoTexto() + '</span>'; eta.hidden = false; }
 
   updateOrder();
+  carregarCores();
 }
+
+/* ================= CORES (cadastradas no admin por material) ================= */
+const cacheCores = {};
+const AJUDA = { nome: 'Me ajude a escolher', hex: '' };
+function corClara(hex) {
+  const n = parseInt(String(hex).slice(1), 16); if (isNaN(n)) return false;
+  const r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  return (r * 299 + g * 587 + b * 114) / 1000 > 160;
+}
+async function carregarCores() {
+  CORES = [];
+  if (!P || P.cor_escolha === false) return renderCores();
+  const mat = P.material || 'PLA';
+  try {
+    if (!cacheCores[mat]) {
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/cores?select=nome,hex&disponivel=eq.true&material=eq.${encodeURIComponent(mat)}&order=ordem.asc,nome.asc`, { headers: { apikey: SUPABASE_KEY } });
+      cacheCores[mat] = r.ok ? await r.json() : [];
+    }
+    CORES = cacheCores[mat];
+  } catch (e) { CORES = []; }
+  if (st.cor && st.cor !== AJUDA && !CORES.some(c => c.nome === st.cor.nome)) st.cor = null;
+  renderCores();
+}
+function renderCores() {
+  let box = $('#corBlock');
+  if (!box) {   // página gerada antes desta versão: cria o espaço antes da personalização
+    const pers = $('#pers'); if (!pers) return;
+    box = document.createElement('div'); box.className = 'block'; box.id = 'corBlock';
+    pers.closest('.block').before(box);
+  }
+  if (!CORES.length) { box.hidden = true; box.innerHTML = ''; updateOrder(); return; }
+  box.hidden = false;
+  box.innerHTML = `<div class="lbl" id="corLbl">Cor <b id="corName">${st.cor ? esc(st.cor.nome) : ''}</b></div>
+    <div class="cores" id="cores" role="group" aria-label="Escolha a cor">${CORES.map((c, i) => `<button type="button" class="cor" data-i="${i}" style="--c:${esc(c.hex)}${corClara(c.hex) ? ';--ck:#111' : ''}" aria-pressed="${!!st.cor && st.cor.nome === c.nome}" aria-label="${esc(c.nome)}" title="${esc(c.nome)}"></button>`).join('')}<button type="button" class="cor-ajuda" data-i="ajuda" aria-pressed="${st.cor === AJUDA}">Me ajude a escolher</button></div>`;
+  $('#cores').addEventListener('click', e => {
+    const b = e.target.closest('[data-i]'); if (!b) return;
+    st.cor = b.dataset.i === 'ajuda' ? AJUDA : CORES[+b.dataset.i];
+    $$('#cores [data-i]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    $('#corName').textContent = st.cor.nome;
+    $('#corLbl').classList.remove('need');
+    track('produto_cor', { produto: P.codigo, cor: st.cor.nome });
+    updateOrder();
+  });
+  updateOrder();
+}
+const corTexto = () => st.cor ? st.cor.nome : '';
 
 /* ================= OPÇÕES / PEDIDO ================= */
 function selectVar(i) {
@@ -500,7 +557,7 @@ function updateOrder() {
   $('#qVal').textContent = st.qtd;
   $('#priceVal').textContent = 'R$' + fmt(up);
   $('#bbPrice').textContent = 'R$' + fmt(up);
-  $('#bbLbl').textContent = v ? v.nome : 'a partir de';
+  $('#bbLbl').textContent = [v ? v.nome : '', corTexto()].filter(Boolean).join(' · ') || 'a partir de';
   $('#total').innerHTML = st.qtd > 1 && up != null
     ? `Total estimado: <b>R$${fmt(up * st.qtd)}</b>${st.qtd >= 3 ? ' · <span style="color:var(--wpp)">com desconto no WhatsApp</span>' : ''}`
     : '';
@@ -508,6 +565,8 @@ function updateOrder() {
   let m = `Olá! Vi no site e quero pedir:\n\nProduto: ${P.nome} (${P.codigo})`;
   if (v) m += `\nOpção: ${v.nome}`;
   else if (vs.length) m += `\nOpção: a escolher (${vs.map(x => x.nome).join(', ')})`;
+  if (st.cor) m += `\nCor: ${st.cor.nome}`;
+  else if (CORES.length) m += `\nCor: a escolher (${CORES.map(c => c.nome).join(', ')})`;
   m += `\nQuantidade: ${st.qtd}`;
   if (st.pers) m += `\nPersonalização: ${st.pers}`;
   m += `\nPreço: ${vs.length && !v ? 'a partir de ' : ''}R$${fmt(up)}${st.qtd > 1 ? ' cada' : ''}`;
@@ -525,8 +584,15 @@ function addToCart() {
     toast('Escolha uma opção primeiro');
     return;
   }
+  if (CORES.length && !st.cor) {   // e a cor
+    const lbl = $('#corLbl');
+    lbl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    lbl.classList.remove('need'); void lbl.offsetWidth; lbl.classList.add('need');
+    toast('Escolha a cor primeiro');
+    return;
+  }
   const img = (v && v.imagens && v.imagens[0]) || capa(P);
-  if (window.Carrinho) Carrinho.add({ codigo: P.codigo, nome: P.nome, opcao: v ? v.nome : '', preco: unitPrice(), qtd: st.qtd, pers: st.pers, img });
+  if (window.Carrinho) Carrinho.add({ codigo: P.codigo, nome: P.nome, opcao: v ? v.nome : '', cor: corTexto(), corHex: st.cor ? st.cor.hex : '', preco: unitPrice(), qtd: st.qtd, pers: st.pers, img });
 }
 
 /* ================= GALERIA ================= */

@@ -26,10 +26,10 @@ const SUPABASE_URL = 'https://bhqcdzthiatoonbkjioe.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_SmwxRZ8gZSxp6V8rciCudQ_s5QpLK79';   // chave pública, a mesma do site
 
 // Campos que cada página usa (iguais aos pedidos pelo JS de cada uma, na mesma ordem)
-const SEL_CATALOGO = ['codigo', 'nome', 'categoria', 'preco', 'descricao', 'tags', 'imagens', 'destaque', 'tem_variacoes', 'variacoes', 'ordem', 'created_at'];
-const SEL_HOME = ['codigo', 'nome', 'categoria', 'preco', 'imagens', 'destaque', 'brinde', 'brinde_nome', 'tem_variacoes', 'variacoes', 'ordem', 'created_at'];
+const SEL_CATALOGO = ['codigo', 'nome', 'categoria', 'preco', 'descricao', 'tags', 'imagens', 'destaque', 'tem_variacoes', 'variacoes', 'ordem', 'created_at', 'cor_escolha'];
+const SEL_HOME = ['codigo', 'nome', 'categoria', 'preco', 'imagens', 'destaque', 'brinde', 'brinde_nome', 'tem_variacoes', 'variacoes', 'ordem', 'created_at', 'cor_escolha'];
 const SEL_EMPRESAS = ['codigo', 'nome', 'categoria', 'preco', 'imagens', 'tem_variacoes', 'variacoes', 'brinde', 'brinde_nome', 'ordem', 'created_at'];
-const SEL_PRODUTO = ['codigo', 'nome', 'categoria', 'preco', 'descricao', 'material', 'tamanho', 'tags', 'imagens', 'destaque', 'tem_variacoes', 'variacoes'];
+const SEL_PRODUTO = ['codigo', 'nome', 'categoria', 'preco', 'descricao', 'material', 'tamanho', 'tags', 'imagens', 'destaque', 'tem_variacoes', 'variacoes', 'cor_escolha'];
 
 const ler = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
 const gravar = (f, s) => { const p = path.join(RAIZ, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); };

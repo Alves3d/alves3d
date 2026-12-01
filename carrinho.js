@@ -2,7 +2,7 @@
    Alves.3D — Carrinho de pedidos (fecha no WhatsApp)
    Usado em index.html, catalogo.html e produto.html.
    Os itens ficam salvos no navegador do cliente.
-   API: Carrinho.add({codigo, nome, opcao, preco, qtd, pers, img})
+   API: Carrinho.add({codigo, nome, opcao, cor, corHex, preco, qtd, pers, img})
         Carrinho.open()  Carrinho.count()
    ========================================================= */
 (function () {
@@ -23,7 +23,7 @@
   function track(n, x) { try { gtag('event', n, x || {}); } catch (e) {} }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(v) { return v == null || isNaN(v) ? '—' : Number(v).toFixed(2).replace('.', ',').replace(/,00$/, ''); }
-  function chave(i) { return [i.codigo, i.opcao || '', (i.pers || '').trim().toLowerCase()].join('|'); }
+  function chave(i) { return [i.codigo, i.opcao || '', i.cor || '', (i.pers || '').trim().toLowerCase()].join('|'); }
   function count() { return itens.reduce(function (n, i) { return n + (i.qtd || 1); }, 0); }
   function total() {
     var semPreco = false;
@@ -54,6 +54,7 @@
     '.cart-it .nm{font-weight:600;font-size:14px;line-height:1.3;text-decoration:none;color:var(--text);display:block}' +
     '.cart-it .mt{font-size:12px;color:var(--text2);margin-top:3px;line-height:1.4;word-break:break-word}' +
     '.cart-it .mt b{color:var(--text);font-weight:500}' +
+    '.cart-dot{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid var(--border2);vertical-align:-1px;margin-right:4px}' +
     '.cart-it .row{display:flex;align-items:center;gap:10px;margin-top:8px}' +
     '.cart-q{display:inline-flex;align-items:center;height:34px;border:1px solid var(--border2);border-radius:100px;background:var(--surface)}' +
     '.cart-q button{width:32px;height:32px;border:none;background:none;color:var(--text);font-size:17px;cursor:pointer}' +
@@ -170,6 +171,7 @@
     itens.forEach(function (i, n) {
       m += '\n' + (n + 1) + '. ' + i.nome + ' (' + i.codigo + ')';
       if (i.opcao) m += '\n   Opção: ' + i.opcao;
+      if (i.cor) m += '\n   Cor: ' + i.cor;
       m += '\n   Quantidade: ' + i.qtd;
       if (i.pers) m += '\n   Personalização: ' + i.pers;
       m += '\n   Preço: ' + (i.preco == null ? 'a combinar' : 'R$' + fmt(i.preco) + (i.qtd > 1 ? ' cada = R$' + fmt(i.preco * i.qtd) : ''));
@@ -196,7 +198,7 @@
       return '<div class="cart-it" data-k="' + k + '">' +
         (i.img ? '<img src="' + esc(i.img) + '" alt="" loading="lazy">' : '<div class="ph"></div>') +
         '<div><a class="nm" href="' + link + '">' + esc(i.nome) + '</a>' +
-          '<div class="mt">' + (i.opcao ? 'Opção: <b>' + esc(i.opcao) + '</b><br>' : '') + (i.pers ? 'Personalização: <b>' + esc(i.pers) + '</b>' : '') + '</div>' +
+          '<div class="mt">' + (i.opcao ? 'Opção: <b>' + esc(i.opcao) + '</b><br>' : '') + (i.cor ? 'Cor: ' + (/^#[0-9a-f]{6}$/i.test(i.corHex || '') ? '<i class="cart-dot" style="background:' + i.corHex + '"></i>' : '') + '<b>' + esc(i.cor) + '</b><br>' : '') + (i.pers ? 'Personalização: <b>' + esc(i.pers) + '</b>' : '') + '</div>' +
           '<div class="row"><div class="cart-q"><button type="button" data-a="-" aria-label="Diminuir">−</button><span>' + i.qtd + '</span><button type="button" data-a="+" aria-label="Aumentar">+</button></div>' +
           '<button type="button" class="cart-rm" data-a="x">Remover</button></div></div>' +
         '<div class="cart-pr">' + (i.preco == null ? '—' : 'R$' + fmt(i.preco * i.qtd)) + (i.qtd > 1 && i.preco != null ? '<small>R$' + fmt(i.preco) + ' cada</small>' : '') + '</div>' +
@@ -246,6 +248,7 @@
     var novo = {
       codigo: String(item.codigo), nome: String(item.nome || item.codigo),
       opcao: item.opcao || '', pers: (item.pers || '').trim(),
+      cor: item.cor || '', corHex: item.corHex || '',
       preco: item.preco == null || isNaN(item.preco) ? null : Number(item.preco),
       qtd: Math.max(1, Math.min(999, parseInt(item.qtd, 10) || 1)),
       img: item.img || ''
