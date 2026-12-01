@@ -108,6 +108,20 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent)}
 textarea{resize:vertical;min-height:92px;line-height:1.6}
 select{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%23888' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center;padding-right:38px}
 .hint{font-size:11px;color:var(--text2);font-family:var(--mono)}
+/* CORES */
+.mat{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:16px}
+.mat-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.mat-name{font-family:var(--serif);font-size:28px;letter-spacing:2px;line-height:1}
+.mat-name small{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--text2);margin-left:10px}
+.cor-row{display:grid;grid-template-columns:44px 1fr 110px auto auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--border)}
+.cor-row input[type=color]{width:44px;height:38px;padding:2px;border:1px solid var(--border);border-radius:8px;background:var(--bg);cursor:pointer}
+.cor-row input[type=text]{padding:9px 12px}
+.cor-row .mono{font-family:var(--mono);font-size:12px}
+.cor-row.off{opacity:.5}
+.cor-add{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;padding-top:12px;border-top:1px dashed var(--border)}
+.cor-add input[type=color]{width:44px;height:38px;padding:2px;border:1px solid var(--border);border-radius:8px;background:var(--bg);cursor:pointer}
+.mini-sw{display:inline-block;width:14px;height:14px;border-radius:50%;border:1px solid var(--border);vertical-align:-2px;margin-right:3px}
+@media (max-width:640px){.cor-row{grid-template-columns:40px 1fr auto auto;}.cor-row .hexbox,.cor-row .ord{display:none}}
 .switches{display:flex;gap:22px;flex-wrap:wrap}
 .switch{display:flex;align-items:center;gap:9px;cursor:pointer;user-select:none}
 .switch input{display:none}
@@ -341,6 +355,7 @@ body.arrastando{cursor:grabbing}
 
 <div class="tabs">
   <button class="tab on" data-aba="produtos" onclick="trocarAba('produtos')">📦 Produtos <span class="cnt" id="cntProd">–</span></button>
+  <button class="tab" data-aba="cores" onclick="trocarAba('cores')">🎨 Cores <span class="cnt" id="cntCores">–</span></button>
   <button class="tab" data-aba="avaliacoes" onclick="trocarAba('avaliacoes')">⭐ Avaliações <span class="cnt" id="cntAval">–</span></button>
 </div>
 
@@ -378,6 +393,17 @@ body.arrastando{cursor:grabbing}
 </div>
 
 <!-- ===== ABA AVALIAÇÕES ===== -->
+<div class="wrap" id="abaCores" style="display:none">
+  <div class="head">
+    <div><div class="title">CORES POR <span>MATERIAL</span></div></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn btn-ghost" onclick="novoMaterial()">+ Novo material</button>
+    </div>
+  </div>
+  <div class="sub">As cores aparecem para o cliente escolher na página de cada peça, conforme o material dela. Desligue "Tenho" quando um filamento acabar — a cor some do site na hora.</div>
+  <div id="listaCores"><div class="loading">Carregando…</div></div>
+</div>
+
 <div class="wrap" id="abaAvaliacoes" style="display:none">
   <div class="head">
     <div><div class="title">AVALIAÇÕES <span>DOS CLIENTES</span></div></div>
@@ -443,7 +469,7 @@ body.arrastando{cursor:grabbing}
         </div>
         <div class="fld">
           <label>Material</label>
-          <select id="fMaterial">
+          <select id="fMaterial" onchange="previaCoresProduto()">
             <option>PLA</option><option>PETG</option><option>ABS</option><option>Resina</option><option>Outro</option>
           </select>
         </div>
@@ -478,6 +504,14 @@ body.arrastando{cursor:grabbing}
             <span>Este produto tem variações</span>
           </label>
           <span class="hint">cores, tamanhos ou modelos — cada um com foto, descrição e preço próprios</span>
+        </div>
+
+        <div class="fld full">
+          <label class="switch" style="margin-bottom:2px">
+            <input type="checkbox" id="fCorEscolha" checked onchange="previaCoresProduto()"><span class="track"></span>
+            <span>Cliente escolhe a cor</span>
+          </label>
+          <span class="hint" id="previaCores">—</span>
         </div>
 
         <div class="fld full" id="blocoVariacoes" style="display:none">
@@ -578,7 +612,9 @@ function iniciar(){
   document.getElementById('app').style.display = 'block';
   carregar();
   carregarAval();
+  carregarCores();
   if (location.hash === '#avaliacoes') trocarAba('avaliacoes');
+  if (location.hash === '#cores') trocarAba('cores');
 }
 
 // ===== CARREGAR =====
@@ -592,6 +628,7 @@ async function carregar(){
     '<option value="">Todas categorias</option>' + cats.map(c => `<option>${esc(c)}</option>`).join('');
   document.getElementById('cats').innerHTML = cats.map(c => `<option value="${esc(c)}">`).join('');
   render();
+  if (cores.length) renderCores();
 }
 
 function render(){
@@ -644,6 +681,8 @@ function abrirNovo(){
   document.getElementById('btnExcluir').style.display = 'none';
   ['fCodigo','fNome','fCategoria','fPreco','fTamanho','fDescricao','fTags'].forEach(i => document.getElementById(i).value = '');
   document.getElementById('fMaterial').value = 'PLA';
+  document.getElementById('fCorEscolha').checked = true;
+  previaCoresProduto();
   document.getElementById('fPublicado').checked = true;
   document.getElementById('fDestaque').checked = false;
   document.getElementById('fBrinde').checked = false;
@@ -670,7 +709,10 @@ function abrirEditar(id){
   document.getElementById('fNome').value = p.nome || '';
   document.getElementById('fCategoria').value = p.categoria || '';
   document.getElementById('fPreco').value = p.preco ?? '';
+  opcoesMaterial(p.material);
   document.getElementById('fMaterial').value = p.material || 'PLA';
+  document.getElementById('fCorEscolha').checked = p.cor_escolha !== false;
+  previaCoresProduto();
   document.getElementById('fTamanho').value = p.tamanho || '';
   document.getElementById('fDescricao').value = p.descricao || '';
   document.getElementById('fTags').value = (p.tags || []).join(', ');
@@ -866,6 +908,116 @@ async function otimizarAntigas(){
   toast(`Pronto! ${feitas - falhas} foto(s) otimizadas · ${mb(antes)} → ${mb(depois)}${falhas ? ` · ${falhas} falha(s), tente de novo` : ''}`, !falhas);
 }
 
+
+// ===== CORES POR MATERIAL =====
+let cores = [];
+const MATERIAIS_PADRAO = ['PLA', 'PETG', 'ABS', 'Resina'];
+let materiaisExtras = [];
+
+async function carregarCores(){
+  const { data, error } = await sb.from('cores').select('*').order('material').order('ordem').order('nome');
+  if (error){ document.getElementById('listaCores').innerHTML = `<div class="empty">Erro ao carregar cores: ${esc(error.message)}</div>`; return; }
+  cores = data || [];
+  document.getElementById('cntCores').textContent = cores.length;
+  renderCores();
+  opcoesMaterial(document.getElementById('fMaterial').value);
+  previaCoresProduto();
+}
+function listaMateriais(){
+  const set = new Set([...MATERIAIS_PADRAO, ...cores.map(c => c.material), ...materiaisExtras]);
+  return [...set];
+}
+function opcoesMaterial(atual){
+  const sel = document.getElementById('fMaterial'), v = atual || sel.value;
+  const mats = listaMateriais(); if (v && !mats.includes(v)) mats.push(v);
+  sel.innerHTML = [...mats, 'Outro'].filter((m, i, a) => a.indexOf(m) === i).map(m => `<option>${esc(m)}</option>`).join('');
+  sel.value = v || 'PLA';
+}
+function coresDoMaterial(m){ return cores.filter(c => c.material === m).sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome)); }
+function previaCoresProduto(){
+  const el = document.getElementById('previaCores'); if (!el) return;
+  const m = document.getElementById('fMaterial').value, on = document.getElementById('fCorEscolha').checked;
+  const cs = coresDoMaterial(m).filter(c => c.disponivel);
+  if (!on){ el.innerHTML = 'Desligado: o cliente não escolhe cor nesta peça (use para peças de cor fixa ou quando as variações já são as cores).'; return; }
+  el.innerHTML = cs.length
+    ? `O cliente vai escolher entre ${cs.length} cor(es) de ${esc(m)}: ` + cs.map(c => `<span class="mini-sw" style="background:${esc(c.hex)}"></span>${esc(c.nome)}`).join(' · ')
+    : `Nenhuma cor cadastrada para ${esc(m)} — cadastre na aba 🎨 Cores. Sem cores, a escolha não aparece no site.`;
+}
+
+const encM = m => encodeURIComponent(m).replace(/'/g, '%27');
+function renderCores(){
+  const mats = listaMateriais().filter(m => m !== 'Outro');
+  document.getElementById('listaCores').innerHTML = mats.map(m => {
+    const cs = coresDoMaterial(m), on = cs.filter(c => c.disponivel).length;
+    const usados = produtos.filter(p => (p.material || 'PLA') === m).length;
+    return `<div class="mat">
+      <div class="mat-head">
+        <div class="mat-name">${esc(m)}<small>${on} de ${cs.length} disponível(is) · ${usados} peça(s)</small></div>
+      </div>
+      ${cs.map((c, i) => `
+      <div class="cor-row${c.disponivel ? '' : ' off'}">
+        <input type="color" value="${esc(c.hex)}" onchange="editarCor('${c.id}', {hex: this.value})" title="Cor">
+        <input type="text" value="${esc(c.nome)}" maxlength="40" onchange="editarCor('${c.id}', {nome: this.value.trim()})" aria-label="Nome da cor">
+        <span class="mono hexbox">${esc(c.hex.toUpperCase())}</span>
+        <span class="ord" style="display:flex;gap:4px">
+          <button class="btn btn-ghost btn-sm" ${i ? '' : 'disabled'} onclick="moverCor('${encM(m)}', ${i}, -1)" title="Subir">↑</button>
+          <button class="btn btn-ghost btn-sm" ${i < cs.length - 1 ? '' : 'disabled'} onclick="moverCor('${encM(m)}', ${i}, 1)" title="Descer">↓</button>
+        </span>
+        <label class="switch" title="Desligue quando o filamento acabar"><input type="checkbox" ${c.disponivel ? 'checked' : ''} onchange="editarCor('${c.id}', {disponivel: this.checked})"><span class="track"></span><span>Tenho</span></label>
+        <button class="btn btn-danger btn-sm" onclick="excluirCor('${c.id}')" title="Excluir">✕</button>
+      </div>`).join('')}
+      <form class="cor-add" onsubmit="event.preventDefault(); addCor('${encM(m)}', this)">
+        <input type="color" name="hex" value="#4176e1" title="Escolha a cor">
+        <input type="text" name="nome" maxlength="40" placeholder="Nome da cor (ex.: Azul royal, Dourado silk)" required>
+        <button class="btn btn-primary btn-sm" type="submit">+ Adicionar</button>
+      </form>
+    </div>`;
+  }).join('');
+}
+async function addCor(material, form){
+  material = decodeURIComponent(material);
+  const nome = form.nome.value.trim(); if (!nome) return;
+  const ordem = Math.max(0, ...coresDoMaterial(material).map(c => c.ordem || 0)) + 1;
+  const { error } = await sb.from('cores').insert({ material, nome, hex: form.hex.value, ordem });
+  if (error){ toast(error.message.includes('duplicate') ? 'Essa cor já existe nesse material.' : 'Erro: ' + error.message, false); return; }
+  toast(`${nome} adicionada em ${material}`, true);
+  carregarCores();
+}
+async function editarCor(id, campos){
+  if ('nome' in campos && !campos.nome){ toast('O nome não pode ficar vazio.', false); renderCores(); return; }
+  const { error } = await sb.from('cores').update(campos).eq('id', id);
+  if (error){ toast(error.message.includes('duplicate') ? 'Já existe uma cor com esse nome.' : 'Erro: ' + error.message, false); carregarCores(); return; }
+  const c = cores.find(x => x.id === id); if (c) Object.assign(c, campos);
+  renderCores(); previaCoresProduto();
+  toast('Cor salva', true);
+}
+async function moverCor(material, i, d){
+  material = decodeURIComponent(material);
+  const cs = coresDoMaterial(material), j = i + d; if (!cs[j]) return;
+  [cs[i], cs[j]] = [cs[j], cs[i]];
+  const ups = cs.map((c, k) => sb.from('cores').update({ ordem: k + 1 }).eq('id', c.id));
+  cs.forEach((c, k) => c.ordem = k + 1);
+  renderCores();
+  const res = await Promise.all(ups);
+  if (res.some(r => r.error)) { toast('Erro ao salvar a ordem', false); carregarCores(); }
+}
+async function excluirCor(id){
+  const c = cores.find(x => x.id === id); if (!c) return;
+  if (!confirm(`Excluir a cor "${c.nome}" de ${c.material}?\n\nDica: se for só falta de estoque, desligue "Tenho" em vez de excluir.`)) return;
+  const { error } = await sb.from('cores').delete().eq('id', id);
+  if (error){ toast('Erro: ' + error.message, false); return; }
+  toast('Cor excluída', true);
+  carregarCores();
+}
+function novoMaterial(){
+  const m = (prompt('Nome do material (ex.: PLA Silk, TPU, PLA Mármore):') || '').trim();
+  if (!m) return;
+  if (listaMateriais().some(x => x.toLowerCase() === m.toLowerCase())){ toast('Esse material já existe.', false); return; }
+  materiaisExtras.push(m);
+  renderCores(); opcoesMaterial();
+  toast(`Material ${m} criado — adicione as cores dele`, true);
+}
+
 function mb(bytes){
   return bytes >= 1048576
     ? (bytes/1048576).toFixed(1) + ' MB'
@@ -1021,6 +1173,7 @@ async function salvar(){
     preco: precoRaw === '' ? null : Number(precoRaw),
     descricao: document.getElementById('fDescricao').value.trim(),
     material: document.getElementById('fMaterial').value,
+    cor_escolha: document.getElementById('fCorEscolha').checked,
     tamanho: document.getElementById('fTamanho').value.trim(),
     tags: document.getElementById('fTags').value.split(',').map(t=>t.trim()).filter(Boolean),
     imagens: fotos,
@@ -1269,9 +1422,10 @@ async function salvarOrdem(){
 // ===== ABAS =====
 function trocarAba(aba){
   document.getElementById('abaProdutos').style.display   = aba === 'produtos'   ? '' : 'none';
+  document.getElementById('abaCores').style.display      = aba === 'cores'      ? '' : 'none';
   document.getElementById('abaAvaliacoes').style.display = aba === 'avaliacoes' ? '' : 'none';
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.aba === aba));
-  history.replaceState(null, '', aba === 'avaliacoes' ? '#avaliacoes' : location.pathname + location.search);
+  history.replaceState(null, '', aba !== 'produtos' ? '#' + aba : location.pathname + location.search);
   if (aba === 'avaliacoes') atualizarEnvio();
 }
 

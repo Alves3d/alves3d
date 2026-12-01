@@ -26,7 +26,8 @@
 
   /* ---------- dados do produto ---------- */
   const varsDe = p => (p.tem_variacoes && Array.isArray(p.variacoes)) ? p.variacoes.filter(v => v && v.nome) : [];
-  const temOpcoes = p => varsDe(p).length > 0 || !!p._v;
+  // Tem algo a escolher antes de ir ao carrinho: variação ou cor (cor_escolha vem do admin)
+  const temOpcoes = p => varsDe(p).length > 0 || p.cor_escolha === true || !!p._v;
   const precoMin = p => {
     const ps = varsDe(p).map(v => v.preco != null ? +v.preco : (p.preco != null ? +p.preco : null)).filter(x => x != null);
     return ps.length ? Math.min(...ps) : (p.preco != null ? +p.preco : null);
@@ -105,7 +106,7 @@
       <div class="card-name">${esc(p.nome)}</div>
       <div class="card-foot">
         <div class="price"><small>a partir de</small><b>R$${fmt(mp)}</b></div>
-        <button type="button" class="card-wpp" aria-label="${vs.length ? 'Escolher opção de' : 'Adicionar ao carrinho:'} ${esc(p.nome)}" title="${vs.length ? 'Escolher opção' : 'Adicionar ao carrinho'}">${ICO_CART}</button>
+        <button type="button" class="card-wpp" aria-label="${temOpcoes(p) ? 'Escolher opção de' : 'Adicionar ao carrinho:'} ${esc(p.nome)}" title="${temOpcoes(p) ? 'Escolher opção' : 'Adicionar ao carrinho'}">${ICO_CART}</button>
       </div>
     </div>
   </a>`;
@@ -213,9 +214,11 @@
         <div class="var-desc" id="varDesc"></div>
       </div>` : ''}
 
+      <div class="block" id="corBlock" hidden></div>
+
       <div class="block">
         <div class="lbl">Personalização <span style="text-transform:none;letter-spacing:0">(opcional)</span></div>
-        <input class="inp" id="pers" maxlength="80" placeholder="Ex.: nome para gravar, cor preferida, frase…" aria-label="Personalização (opcional)">
+        <input class="inp" id="pers" maxlength="80" placeholder="Ex.: nome para gravar, frase, detalhe…" aria-label="Personalização (opcional)">
       </div>
 
       <div class="block">
@@ -354,7 +357,7 @@
     ler() { try { const v = JSON.parse(localStorage.getItem(KEY_VISTOS)); return Array.isArray(v) ? v.filter(x => x && x.codigo) : []; } catch (e) { return []; } },
     add(p) {
       try {
-        const s = { codigo: p.codigo, nome: p.nome, categoria: p.categoria, preco: precoMin(p), imagens: capa(p) ? [capa(p)] : [], _v: varsDe(p).length > 0 };
+        const s = { codigo: p.codigo, nome: p.nome, categoria: p.categoria, preco: precoMin(p), imagens: capa(p) ? [capa(p)] : [], _v: temOpcoes(p) };
         localStorage.setItem(KEY_VISTOS, JSON.stringify([s, ...this.ler().filter(x => x.codigo !== s.codigo)].slice(0, 9)));
       } catch (e) {}
     }

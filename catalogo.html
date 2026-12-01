@@ -294,7 +294,7 @@ footer nav a:hover{color:var(--accent)}
 const { esc, norm, wppLink, varsDe, precoMin, capa } = Loja;
 const SUPABASE_URL = 'https://bhqcdzthiatoonbkjioe.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_SmwxRZ8gZSxp6V8rciCudQ_s5QpLK79';
-const SEL = 'codigo,nome,categoria,preco,descricao,tags,imagens,destaque,tem_variacoes,variacoes,ordem,created_at';
+const SEL = 'codigo,nome,categoria,preco,descricao,tags,imagens,destaque,tem_variacoes,variacoes,ordem,created_at,cor_escolha';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const track = (n, x) => { try { gtag('event', n, x || {}); } catch(e){} };
@@ -441,7 +441,7 @@ $('#grid').addEventListener('click', e => {
   const b = e.target.closest('.card-wpp'); if (!b) return;
   e.preventDefault(); e.stopPropagation();
   const p = all.find(x => x.codigo === b.closest('.card').dataset.cod); if (!p) return;
-  if (varsDe(p).length || !window.Carrinho) { location.href = Loja.urlProduto(p); return; }
+  if (Loja.temOpcoes(p) || !window.Carrinho) { location.href = Loja.urlProduto(p); return; }
   Carrinho.add({ codigo: p.codigo, nome: p.nome, preco: precoMin(p), qtd: 1, img: capa(p) });
   b.classList.remove('ok'); void b.offsetWidth; b.classList.add('ok');
 });
