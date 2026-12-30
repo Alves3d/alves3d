@@ -55,7 +55,7 @@ legend{font-weight:700;padding:0 .5rem 0 0}
 <section id="lista" hidden>
   <h1>Chaveiros</h1>
   <p id="total"></p>
-  <label id="lbase">Endereço do site no GitHub<input id="base" placeholder="https://seuusuario.github.io/contato/"></label>
+  <label id="lbase">Endereço do site<input id="base" placeholder="https://alves3d.com.br/contato/"></label>
   <div class="acoes"><button class="p" id="bnovo">Cadastrar pessoa</button></div>
   <label>Buscar<input id="busca" type="search"></label>
   <div id="itens"></div>
@@ -76,7 +76,7 @@ legend{font-weight:700;padding:0 .5rem 0 0}
 </form>
 <div id="erro" role="alert"></div>
 </main>
-<div id="barra" hidden><div><span>Há alterações fora do site. Baixe o dados.json e envie para o GitHub.</span><button id="bbaixar">Baixar dados.json</button></div></div>
+<div id="barra" hidden><div><span>Há alterações fora do site. Baixe o dados.json e envie para a pasta do site.</span><button id="bbaixar">Baixar dados.json</button></div></div>
 
 <script>
 const CORES={azul:'#1746A2',vermelho:'#C4261D',verde:'#0B6B45',amarelo:'#FFC91F',rosa:'#FFB3CF',grafite:'#2B2F36'};
@@ -103,7 +103,7 @@ function usar(d){
   dados=d;erro();
   const ult=mem.get('chaveiro_ultimo');
   $('intro').textContent='Digite a senha para ver os cadastros. Última alteração: '+new Date(d.atualizado).toLocaleString('pt-BR')+'.';
-  if(ult&&ult>d.atualizado)erro('Você já baixou um dados.json mais novo que este. Envie-o para o GitHub e espere alguns minutos, ou abra o arquivo baixado aqui embaixo. Continuar com este apaga as mudanças recentes.');
+  if(ult&&ult>d.atualizado)erro('Você já baixou um dados.json mais novo que este. Envie-o para o site e espere alguns minutos, ou abra o arquivo baixado aqui embaixo. Continuar com este apaga as mudanças recentes.');
   $('fsenha').hidden=false;$('lsenha2').hidden=true;$('bentrar').textContent='Entrar';
 }
 function primeiro(){
@@ -113,11 +113,11 @@ function primeiro(){
   $('fsenha').hidden=false;$('lsenha2').hidden=false;$('bentrar').textContent='Criar senha';
 }
 async function iniciar(){
-  if(!crypto.subtle)return $('intro').textContent='Abra o painel pelo endereço https do GitHub. Este navegador bloqueia a proteção dos dados aqui.';
+  if(!crypto.subtle)return $('intro').textContent='Abra o painel pelo endereço https do site. Este navegador bloqueia a proteção dos dados aqui.';
   if(local)return primeiro();
   try{
     const r=await fetch('dados.json?t='+Date.now(),{cache:'no-store'});
-    if(r.status===404)return primeiro();
+    if(r.status===404||/html/i.test(r.headers.get('content-type')||''))return primeiro();
     if(!r.ok)throw 0;
     const d=await r.json();usar(d);publicados=new Set(Object.keys(d.paginas));
   }catch{$('intro').textContent='Não foi possível carregar o dados.json do site. Atualize a página ou abra o arquivo do computador.'}
@@ -140,7 +140,7 @@ $('lbase').hidden=!local;$('base').value=mem.get('chaveiro_base')||'';
 $('base').onchange=()=>mem.set('chaveiro_base',$('base').value.trim());
 function link(p){
   let b=local?$('base').value.trim():new URL('./',location.href).href;
-  if(!/^https?:\/\//.test(b)){erro('Preencha o endereço do site no GitHub para gerar o link.');$('base').focus();return null}
+  if(!/^https?:\/\//.test(b)){erro('Preencha o endereço do site para gerar o link.');$('base').focus();return null}
   return b.replace(/\/*$/,'/')+'#'+p.codigo;
 }
 async function listar(){
@@ -211,7 +211,7 @@ $('bbaixar').onclick=async()=>{
   for(const p of pessoas){const k=await crypto.subtle.importKey('raw',await sha('chave:'+p.codigo),'AES-GCM',false,['encrypt']);const{codigo,grupo,...pub}=p;paginas[await idDe(codigo)]=await cifrar(k,pub)}
   const d={v:1,atualizado:new Date().toISOString(),sal:b64(sal),cofre:await cifrar(chave,pessoas),paginas};
   const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));a.download='dados.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
-  mem.set('chaveiro_ultimo',d.atualizado);pendente=false;$('barra').hidden=true;avisar('Baixado. Agora envie o dados.json para o GitHub.');
+  mem.set('chaveiro_ultimo',d.atualizado);pendente=false;$('barra').hidden=true;avisar('Baixado. Agora envie o dados.json para a pasta do site.');
 };
 addEventListener('beforeunload',e=>{if(pendente||!$('edicao').hidden)e.preventDefault()});
 iniciar();
