@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Contato dos responsáveis</title>
+<style>
+:root{--cor:#1746A2;--tinta:#fff}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--cor);color:var(--tinta);font:1.0625rem/1.45 ui-rounded,"SF Pro Rounded",system-ui,Roboto,sans-serif}
+main{max-width:30rem;margin:auto;min-height:100vh;display:flex;flex-direction:column}
+header{padding:1.25rem 1.5rem 2rem}
+.furo{width:3.25rem;height:3.25rem;border-radius:50%;background:#fff;border:.6rem solid var(--tinta);box-shadow:inset 0 0 0 2px var(--cor);margin:0 auto 1.5rem;opacity:.95}
+h1{font-size:clamp(2.5rem,14vw,4.25rem);line-height:1;letter-spacing:-.03em;margin:0 0 .75rem;font-weight:800;overflow-wrap:anywhere}
+header p{margin:0;font-size:1.1875rem;white-space:pre-line;overflow-wrap:anywhere}
+#contatos{background:#fff;color:#14181F;flex:1;border-radius:1.75rem 1.75rem 0 0;padding:.5rem 1.5rem 2rem}
+.obs{border-left:.3rem solid #C4261D;padding:.1rem 0 .1rem .9rem;margin:1.25rem 0 .25rem;white-space:pre-line;overflow-wrap:anywhere}
+.obs b{display:block}
+.c{padding:1.4rem 0;border-bottom:1px solid #D5DAE1}
+.c:last-child{border:0}
+.c h2{font-size:1.5rem;line-height:1.2;margin:0;overflow-wrap:anywhere}
+.c p{margin:.15rem 0 1rem;color:#4A5362}
+.b{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+.b a{display:flex;align-items:center;justify-content:center;min-height:3.5rem;border-radius:.9rem;font-weight:700;text-decoration:none;color:#fff;background:#14181F}
+.b a.w{background:#0B6B3A}
+a:focus-visible{outline:3px solid #1746A2;outline-offset:3px}
+</style>
+</head>
+<body>
+<main>
+<header><div class="furo" aria-hidden="true"></div><h1 id="nome">Carregando</h1><p id="aviso"></p></header>
+<section id="contatos" hidden></section>
+</main>
+<script>
+const CORES={azul:['#1746A2','#fff'],vermelho:['#C4261D','#fff'],verde:['#0B6B45','#fff'],amarelo:['#FFC91F','#14181F'],rosa:['#FFB3CF','#3A0A20'],grafite:['#2B2F36','#fff']};
+const $=i=>document.getElementById(i), enc=new TextEncoder();
+const bytes=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0));
+const sha=t=>crypto.subtle.digest('SHA-256',enc.encode(t));
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e};
+function fone(n){const m=n.match(/^55(\d\d)(\d{4,5})(\d{4})$/);return m?`(${m[1]}) ${m[2]}-${m[3]}`:'+'+n}
+function msg(t,p){$('nome').textContent=t;$('aviso').textContent=p;$('contatos').hidden=true}
+async function abrir(){
+  const cod=location.hash.slice(1).trim().toLowerCase();
+  if(!cod)return msg('Encoste no chaveiro','Aproxime o celular do chaveiro NFC para ver os contatos dos responsáveis.');
+  let d;
+  try{const r=await fetch('dados.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;d=await r.json()}
+  catch{return msg('Não abriu','Confira a internet do celular e atualize a página.')}
+  try{
+    const id=[...new Uint8Array(await sha('id:'+cod))].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join('');
+    const reg=d.paginas[id];
+    if(!reg)return msg('Página não encontrada','Este chaveiro ainda não foi publicado ou foi desativado.');
+    const k=await crypto.subtle.importKey('raw',await sha('chave:'+cod),'AES-GCM',false,['decrypt']);
+    const p=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(reg.iv)},k,bytes(reg.ct))));
+    mostrar(p);
+  }catch{msg('Não abriu','Atualize a página ou use um navegador mais recente.')}
+}
+function mostrar(p){
+  const [c,t]=CORES[p.cor]||CORES.azul;
+  document.documentElement.style.setProperty('--cor',c);document.documentElement.style.setProperty('--tinta',t);
+  document.title='Contatos de '+p.nome;
+  $('nome').textContent=p.nome;$('aviso').textContent=p.aviso||'Fale com um dos responsáveis:';
+  const s=$('contatos');s.replaceChildren();s.hidden=false;
+  if(p.obs){const o=el('div','obs');o.append(el('b','','Informação importante'),el('span','',p.obs));s.append(o)}
+  for(const x of p.contatos){
+    const d=el('div','c'),b=el('div','b'),l=el('a','','Ligar'),w=el('a','w','WhatsApp');
+    l.href='tel:+'+x.fone;w.href='https://wa.me/'+x.fone+'?text='+encodeURIComponent(`Olá! Li o chaveiro de ${p.nome} e estou entrando em contato.`);
+    l.setAttribute('aria-label','Ligar para '+x.nome);w.setAttribute('aria-label','WhatsApp de '+x.nome);
+    b.append(l,w);d.append(el('h2','',x.nome),el('p','',[x.parentesco,fone(x.fone)].filter(Boolean).join(', ')),b);s.append(d);
+  }
+}
+addEventListener('hashchange',abrir);abrir();
+</script>
+</body>
+</html>
