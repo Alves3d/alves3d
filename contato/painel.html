@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Painel dos chaveiros</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#fff;color:#14181F;font:1rem/1.5 ui-rounded,"SF Pro Rounded",system-ui,"Segoe UI",Roboto,sans-serif}
+main{max-width:46rem;margin:auto;padding:2rem 1.25rem 8rem}
+h1{font-size:2.25rem;line-height:1.1;letter-spacing:-.02em;margin:0 0 .5rem}
+h2{font-size:1.25rem;margin:2rem 0 .5rem}
+p{max-width:38rem;margin:.25rem 0 1rem;color:#414A58}
+label{display:block;font-weight:600;margin:1rem 0 0}
+input,textarea,select{display:block;width:100%;font:inherit;color:inherit;background:#fff;padding:.65rem .75rem;border:1.5px solid #7C8796;border-radius:.5rem;margin-top:.25rem}
+input[type=file]{border:0;padding-left:0}
+button{font:inherit;font-weight:700;min-height:2.75rem;padding:.5rem 1rem;border-radius:.5rem;border:1.5px solid #1746A2;background:#fff;color:#1746A2;cursor:pointer}
+button.p{background:#1746A2;color:#fff}
+button.x{border-color:#B3221A;color:#B3221A}
+:focus-visible{outline:3px solid #FFC91F;outline-offset:2px;box-shadow:0 0 0 2px #14181F}
+.acoes{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem}
+.linha{border-top:1px solid #CBD2DB;padding:1rem 0 1.1rem}
+.linha h3{margin:0;font-size:1.2rem;display:flex;align-items:center;gap:.6rem;overflow-wrap:anywhere}
+.linha h3 i{flex:none;width:1.1rem;height:1.5rem;border-radius:.35rem;border:1px solid #0003}
+.linha p{margin:.2rem 0 0}
+.linha .acoes{margin-top:.6rem}
+.novo{color:#8A4B00;font-weight:600}
+fieldset{border:0;border-top:1px solid #CBD2DB;margin:1.25rem 0 0;padding:1rem 0 0}
+legend{font-weight:700;padding:0 .5rem 0 0}
+.g{display:grid;grid-template-columns:2fr 1.3fr 1.5fr;gap:0 .75rem}
+@media(max-width:38rem){.g{grid-template-columns:1fr}}
+#erro{color:#B3221A;font-weight:600;margin:1rem 0}
+#barra{position:fixed;inset:auto 0 0;background:#FFC91F;padding:.9rem 1.25rem}
+#barra div{max-width:43.5rem;margin:auto;display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:space-between}
+#barra button{background:#14181F;border-color:#14181F;color:#fff}
+#aviso{position:fixed;top:1rem;left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;background:#14181F;color:#fff;padding:.7rem 1rem;border-radius:.5rem;z-index:2}
+</style>
+</head>
+<body>
+<main>
+<div id="aviso" role="status" hidden></div>
+<section id="entrada">
+  <h1>Painel dos chaveiros</h1>
+  <p id="intro">Carregando…</p>
+  <form id="fsenha" hidden>
+    <label>Senha do painel<input type="password" id="senha" autocomplete="off" required></label>
+    <label id="lsenha2">Repita a senha<input type="password" id="senha2" autocomplete="off"></label>
+    <div class="acoes"><button class="p" id="bentrar">Entrar</button></div>
+  </form>
+  <label>Abrir um dados.json salvo no computador<input type="file" id="arquivo" accept=".json,application/json"></label>
+</section>
+
+<section id="lista" hidden>
+  <h1>Chaveiros</h1>
+  <p id="total"></p>
+  <label id="lbase">Endereço do site no GitHub<input id="base" placeholder="https://seuusuario.github.io/contato/"></label>
+  <div class="acoes"><button class="p" id="bnovo">Cadastrar pessoa</button></div>
+  <label>Buscar<input id="busca" type="search"></label>
+  <div id="itens"></div>
+</section>
+
+<form id="edicao" hidden novalidate>
+  <h1 id="tedicao"></h1>
+  <label>Nome que aparece na página<input id="nome" maxlength="60"></label>
+  <label>Grupo, visível só no painel (opcional)<input id="grupo" maxlength="60" placeholder="Família Souza"></label>
+  <label>Cor do chaveiro<select id="cor"></select></label>
+  <label>Mensagem para quem encontrou (opcional)<textarea id="avisop" rows="2" maxlength="300" placeholder="Se você me encontrou, fale com um dos meus responsáveis."></textarea></label>
+  <label>Informação importante (opcional)<textarea id="obs" rows="2" maxlength="300"></textarea></label>
+  <p>Quem encostar no chaveiro vai ler tudo isso. Evite endereço e sobrenome.</p>
+  <h2>Responsáveis</h2>
+  <div id="contatos"></div>
+  <div class="acoes"><button type="button" id="bcontato">Adicionar responsável</button></div>
+  <div class="acoes"><button class="p">Salvar pessoa</button><button type="button" id="bcancelar">Cancelar</button><button type="button" class="x" id="bexcluir">Excluir pessoa</button></div>
+</form>
+<div id="erro" role="alert"></div>
+</main>
+<div id="barra" hidden><div><span>Há alterações fora do site. Baixe o dados.json e envie para o GitHub.</span><button id="bbaixar">Baixar dados.json</button></div></div>
+
+<script>
+const CORES={azul:'#1746A2',vermelho:'#C4261D',verde:'#0B6B45',amarelo:'#FFC91F',rosa:'#FFB3CF',grafite:'#2B2F36'};
+const ITER=600000, $=i=>document.getElementById(i), enc=new TextEncoder(), dec=new TextDecoder();
+const local=location.protocol==='file:';
+let dados=null, chave=null, sal=null, pessoas=[], publicados=new Set(), editando=null, pendente=false;
+const b64=u=>{let s='';for(const x of new Uint8Array(u))s+=String.fromCharCode(x);return btoa(s)};
+const bytes=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0));
+const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+const sha=t=>crypto.subtle.digest('SHA-256',enc.encode(t));
+const mem={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e};
+const erro=t=>{$('erro').textContent=t||''};
+let tm;function avisar(t){$('aviso').textContent=t;$('aviso').hidden=false;clearTimeout(tm);tm=setTimeout(()=>$('aviso').hidden=true,3500)}
+function tela(n){for(const i of['entrada','lista','edicao'])$(i).hidden=i!==n;erro();$('barra').hidden=!pendente||n!=='lista';scrollTo(0,0)}
+async function idDe(c){return[...new Uint8Array(await sha('id:'+c))].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function cifrar(k,o){const iv=rnd(12);return{iv:b64(iv),ct:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,enc.encode(JSON.stringify(o))))}}
+async function abrirCofre(k,r){return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(r.iv)},k,bytes(r.ct))))}
+async function chaveSenha(s,salt,it){const m=await crypto.subtle.importKey('raw',enc.encode(s),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:it},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+const novoCodigo=()=>[...rnd(16)].map(x=>'abcdefghijkmnpqrstuvwxyz23456789'[x&31]).join('');
+
+function usar(d){
+  if(!d||!d.cofre||!d.paginas||!d.sal)return erro('Este arquivo não é um dados.json do painel.');
+  dados=d;erro();
+  const ult=mem.get('chaveiro_ultimo');
+  $('intro').textContent='Digite a senha para ver os cadastros. Última alteração: '+new Date(d.atualizado).toLocaleString('pt-BR')+'.';
+  if(ult&&ult>d.atualizado)erro('Você já baixou um dados.json mais novo que este. Envie-o para o GitHub e espere alguns minutos, ou abra o arquivo baixado aqui embaixo. Continuar com este apaga as mudanças recentes.');
+  $('fsenha').hidden=false;$('lsenha2').hidden=true;$('bentrar').textContent='Entrar';
+}
+function primeiro(){
+  dados=null;
+  $('intro').textContent='Crie a senha do painel, com pelo menos 12 caracteres. Guarde bem: sem ela não dá para recuperar nem editar os cadastros.';
+  if(local)$('intro').textContent+=' Se já tem cadastros, abra o dados.json abaixo em vez de criar uma senha.';
+  $('fsenha').hidden=false;$('lsenha2').hidden=false;$('bentrar').textContent='Criar senha';
+}
+async function iniciar(){
+  if(!crypto.subtle)return $('intro').textContent='Abra o painel pelo endereço https do GitHub. Este navegador bloqueia a proteção dos dados aqui.';
+  if(local)return primeiro();
+  try{
+    const r=await fetch('dados.json?t='+Date.now(),{cache:'no-store'});
+    if(r.status===404)return primeiro();
+    if(!r.ok)throw 0;
+    const d=await r.json();usar(d);publicados=new Set(Object.keys(d.paginas));
+  }catch{$('intro').textContent='Não foi possível carregar o dados.json do site. Atualize a página ou abra o arquivo do computador.'}
+}
+$('arquivo').onchange=async e=>{try{usar(JSON.parse(await e.target.files[0].text()))}catch{erro('Não foi possível ler o arquivo. Escolha o dados.json baixado do painel.')}};
+$('fsenha').onsubmit=async e=>{
+  e.preventDefault();erro();const s=$('senha').value;
+  if(!dados){if(s.length<12)return erro('Use pelo menos 12 caracteres na senha.');if(s!==$('senha2').value)return erro('As duas senhas estão diferentes.')}
+  $('bentrar').disabled=true;
+  try{
+    sal=dados?bytes(dados.sal):rnd(16);
+    chave=await chaveSenha(s,sal,ITER);
+    pessoas=dados?await abrirCofre(chave,dados.cofre):[];
+    $('senha').value=$('senha2').value='';listar();
+  }catch{erro('Senha incorreta.')}
+  $('bentrar').disabled=false;
+};
+
+$('lbase').hidden=!local;$('base').value=mem.get('chaveiro_base')||'';
+$('base').onchange=()=>mem.set('chaveiro_base',$('base').value.trim());
+function link(p){
+  let b=local?$('base').value.trim():new URL('./',location.href).href;
+  if(!/^https?:\/\//.test(b)){erro('Preencha o endereço do site no GitHub para gerar o link.');$('base').focus();return null}
+  return b.replace(/\/*$/,'/')+'#'+p.codigo;
+}
+async function listar(){
+  tela('lista');
+  $('total').textContent=pessoas.length?`${pessoas.length} ${pessoas.length>1?'pessoas cadastradas':'pessoa cadastrada'}.`:'Nenhuma pessoa ainda. Cadastre a primeira para gerar o link do chaveiro.';
+  const q=$('busca').value.trim().toLowerCase(), ids=new Map();
+  for(const p of pessoas)ids.set(p,await idDe(p.codigo));
+  const v=pessoas.filter(p=>JSON.stringify([p.nome,p.grupo,p.contatos]).toLowerCase().includes(q)).sort((a,b)=>(a.grupo||'\uffff').localeCompare(b.grupo||'\uffff')||a.nome.localeCompare(b.nome));
+  const out=[];let g=null;const tem=v.some(p=>p.grupo);
+  for(const p of v){
+    if(tem&&(p.grupo||'Sem grupo')!==g){g=p.grupo||'Sem grupo';out.push(el('h2','',g))}
+    const d=el('div','linha'),h=el('h3'),i=el('i');i.style.background=CORES[p.cor];h.append(i,document.createTextNode(p.nome));d.append(h);
+    d.append(el('p','',p.contatos.map(c=>c.parentesco?`${c.nome} (${c.parentesco})`:c.nome).join(', ')));
+    if(!publicados.has(ids.get(p)))d.append(el('p','novo','Ainda não está no site'));
+    const a=el('div','acoes'),bt=(t,f)=>{const b=el('button','',t);b.setAttribute('aria-label',`${t}: ${p.nome}`);b.onclick=f;a.append(b)};
+    bt('Editar',()=>editar(p));
+    bt('Copiar link',async()=>{const l=link(p);if(!l)return;try{await navigator.clipboard.writeText(l);avisar('Link copiado')}catch{prompt('Copie o link:',l)}});
+    bt('Abrir página',()=>{const l=link(p);if(l)open(l,'_blank','noopener')});
+    if('NDEFReader'in window)bt('Gravar no NFC',async()=>{const l=link(p);if(!l)return;try{avisar('Encoste o chaveiro no celular');await new NDEFReader().write({records:[{recordType:'url',data:l}]});avisar('Chaveiro gravado')}catch{erro('Não gravou. Ative o NFC, permita o acesso e encoste o chaveiro de novo.')}});
+    d.append(a);out.push(d);
+  }
+  if(q&&!v.length)out.push(el('p','','Ninguém encontrado com essa busca.'));
+  $('itens').replaceChildren(...out);
+}
+$('busca').oninput=async()=>{await listar();$('busca').focus()};
+
+for(const c in CORES)$('cor').append(new Option(c[0].toUpperCase()+c.slice(1),c));
+function linhaContato(c={}){
+  const f=el('fieldset');f.append(el('legend','','Responsável'));const g=el('div','g');
+  for(const[k,t,ph,ty]of[['nome','Nome','','text'],['parentesco','Parentesco','Mãe','text'],['fone','Telefone com DDD','(16) 99999-9999','tel']]){
+    const l=el('label','',t),i=el('input');i.name=k;i.type=ty;i.placeholder=ph;i.maxLength=60;i.value=k==='fone'&&c.fone?(c.fone.startsWith('55')?c.fone.slice(2):'+'+c.fone):c[k]||'';l.append(i);g.append(l)}
+  const b=el('button','x','Remover responsável');b.type='button';b.onclick=()=>f.remove();const a=el('div','acoes');a.append(b);
+  f.append(g,a);$('contatos').append(f);
+}
+function editar(p){
+  editando=p||null;tela('edicao');$('tedicao').textContent=p?'Editar '+p.nome:'Cadastrar pessoa';$('bexcluir').hidden=!p;
+  $('nome').value=p?.nome||'';$('grupo').value=p?.grupo||'';$('cor').value=p?.cor||'azul';$('avisop').value=p?.aviso||'';$('obs').value=p?.obs||'';
+  $('contatos').replaceChildren();if(p)p.contatos.forEach(linhaContato);else{linhaContato();linhaContato()}
+  $('nome').focus();
+}
+function normal(t){
+  t=t.trim();let n=t.replace(/\D/g,'');
+  if(t.startsWith('+'))return n.length>=8&&n.length<=15?n:null;
+  n=n.replace(/^0+/,'');
+  if(n.length===10||n.length===11)return'55'+n;
+  return/^55\d{10,11}$/.test(n)?n:null;
+}
+$('bnovo').onclick=()=>editar();$('bcontato').onclick=()=>linhaContato();$('bcancelar').onclick=()=>listar();
+function mudou(){pendente=true;listar()}
+$('edicao').onsubmit=e=>{
+  e.preventDefault();erro();const nome=$('nome').value.trim();if(!nome){$('nome').focus();return erro('Preencha o nome da pessoa.')}
+  const cs=[];
+  for(const f of $('contatos').children){
+    const v=k=>f.querySelector(`[name=${k}]`).value.trim();
+    if(!v('nome')&&!v('parentesco')&&!v('fone'))continue;
+    if(!v('nome'))return erro('Preencha o nome de cada responsável.');
+    const n=normal(v('fone'));if(!n)return erro(`Confira o telefone de ${v('nome')}: use DDD e número.`);
+    cs.push({nome:v('nome'),parentesco:v('parentesco'),fone:n});
+  }
+  if(!cs.length)return erro('Cadastre pelo menos um responsável.');
+  const p={codigo:editando?.codigo||novoCodigo(),nome,grupo:$('grupo').value.trim(),cor:$('cor').value,aviso:$('avisop').value.trim(),obs:$('obs').value.trim(),contatos:cs};
+  if(editando)pessoas[pessoas.indexOf(editando)]=p;else pessoas.push(p);
+  mudou();
+};
+$('bexcluir').onclick=()=>{if(confirm(`Excluir ${editando.nome}? O chaveiro para de funcionar quando você publicar.`)){pessoas.splice(pessoas.indexOf(editando),1);mudou()}};
+$('bbaixar').onclick=async()=>{
+  const paginas={};
+  for(const p of pessoas){const k=await crypto.subtle.importKey('raw',await sha('chave:'+p.codigo),'AES-GCM',false,['encrypt']);const{codigo,grupo,...pub}=p;paginas[await idDe(codigo)]=await cifrar(k,pub)}
+  const d={v:1,atualizado:new Date().toISOString(),sal:b64(sal),cofre:await cifrar(chave,pessoas),paginas};
+  const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));a.download='dados.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  mem.set('chaveiro_ultimo',d.atualizado);pendente=false;$('barra').hidden=true;avisar('Baixado. Agora envie o dados.json para o GitHub.');
+};
+addEventListener('beforeunload',e=>{if(pendente||!$('edicao').hidden)e.preventDefault()});
+iniciar();
+</script>
+</body>
+</html>
